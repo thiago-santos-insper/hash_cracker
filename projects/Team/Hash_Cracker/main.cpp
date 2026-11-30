@@ -34,6 +34,7 @@ Connects to:
 #include "src/attack/RuleAttack.hpp"
 #include "src/config/Config.hpp"
 #include "src/core/Concepts.hpp"
+#include "src/core/BatchEngine.hpp"
 #include "src/core/Engine.hpp"
 #include "src/hash/HashDetector.hpp"
 #include "src/hash/MD5Hasher.hpp"
@@ -104,6 +105,18 @@ static auto dispatch_hasher(HashType type, const CrackConfig &cfg)
     return std::unexpected(CrackError::UnsupportedAlgorithm);
 }
 
+static int dispatch_batch(HashType type, const CrackConfig &cfg, const std::string &path) {
+    switch (type) {
+        case HashType::MD5: return batch::dispatch<MD5Hasher>(cfg, path);
+        case HashType::SHA1: return batch::dispatch<SHA1Hasher>(cfg, path);
+        case HashType::SHA256: return batch::dispatch<SHA256Hasher>(cfg, path);
+        case HashType::SHA512: return batch::dispatch<SHA512Hasher>(cfg, path);
+        case HashType::SHA3_256: return batch::dispatch<SHA3_256Hasher>(cfg, path);
+        case HashType::SHA3_512: return batch::dispatch<SHA3_512Hasher>(cfg, path);
+    }
+    return 1;
+}
+
 static std::string json_escape(std::string_view s) {
     std::string result;
     result.reserve(s.size());
@@ -158,6 +171,7 @@ int main(int argc, char *argv[]) {
     po::options_description desc("hashcracker - Multi-threaded hash cracking tool");
     desc.add_options()("help,h", "Show help message")("hash", po::value<std::string>(),
                                                       "Target hash to crack")(
+        "hash-file", po::value<std::string>(), "File with one target hash per line")(
         "type", po::value<std::string>()->default_value("auto"),
         "Hash type: md5, sha1, sha256, sha512, sha3-256, sha3-512, auto")("wordlist,w", po::value<std::string>(),
                                                       "Path to wordlist file")(
@@ -184,13 +198,19 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    if (vm.count("help") || !vm.count("hash")) {
+    if (vm.count("help") || (!vm.count("hash") && !vm.count("hash-file"))) {
         std::cout << desc << std::endl;
         return vm.count("help") ? 0 : 1;
     }
 
     CrackConfig cfg;
-    cfg.target_hash = vm["hash"].as<std::string>();
+    if (vm.count("hash") && vm.count("hash-file")) {
+        std::println(stderr, "Error: choose either --hash or --hash-file");
+        return 1;
+    }
+    if (vm.count("hash")) {
+        cfg.target_hash = vm["hash"].as<std::string>();
+    }
     cfg.hash_type = vm["type"].as<std::string>();
     cfg.thread_count = vm["threads"].as<unsigned>();
     cfg.bruteforce = vm.count("bruteforce") > 0;
@@ -207,6 +227,10 @@ int main(int argc, char *argv[]) {
     cfg.salt_position = vm["salt-position"].as<std::string>();
     if (vm.count("output")) {
         cfg.output_path = vm["output"].as<std::string>();
+    }
+    if (vm.count("hash-file") && (!cfg.output_path.empty() || cfg.hash_type == "auto")) {
+        std::println(stderr, "Error: --hash-file requires explicit --type and does not support --output");
+        return 1;
     }
 
     if (cfg.bruteforce) {
@@ -239,6 +263,10 @@ int main(int argc, char *argv[]) {
     } else {
         std::println(stderr, "Error: Unknown hash type '{}'", cfg.hash_type);
         return 1;
+    }
+
+    if (vm.count("hash-file")) {
+        return dispatch_batch(hash_type, cfg, vm["hash-file"].as<std::string>());
     }
 
     auto result = dispatch_hasher(hash_type, cfg);

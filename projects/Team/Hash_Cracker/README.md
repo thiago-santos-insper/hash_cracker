@@ -69,6 +69,23 @@ hashcracker --hash 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d154
 
 Teste com os [hashes de demonstração](#hashes-de-demonstração) abaixo.
 
+### Quebra em lote
+
+Crie um arquivo com um hash por linha e escolha um único algoritmo para a execução:
+
+```bash
+./build/debug/hashcracker --hash-file hashes.txt --type sha3-256 \
+  --wordlist tests/data/small_wordlist.txt --threads 2
+```
+
+O programa percorre a wordlist uma vez, calcula cada hash candidato uma vez e
+compara o resultado com todos os alvos. Ele informa `FOUND`, `NOT FOUND` ou
+`INVALID` para cada linha, incluindo linhas repetidas. Um hash inválido deve ser
+hexadecimal e ter o comprimento do algoritmo escolhido. `--type` é obrigatório
+no modo em lote; `--hash` e `--output` não podem ser usados com `--hash-file`.
+O código de saída é 0 somente quando todos os alvos são encontrados e não há
+linhas inválidas. Os modos `--bruteforce` e `--rules` também podem ser usados.
+
 ## 🎬 Demo
 
 Execute a ferramenta com os hashes de demonstração e explique:

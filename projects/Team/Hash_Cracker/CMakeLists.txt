@@ -65,6 +65,7 @@ set(HASHCRACKER_TESTS
     tests/test_bruteforce_attack.cpp
     tests/test_rules.cpp
     tests/test_engine.cpp
+    tests/test_batch.cpp
 )
 
 add_executable(hashcracker_tests ${HASHCRACKER_TESTS})
