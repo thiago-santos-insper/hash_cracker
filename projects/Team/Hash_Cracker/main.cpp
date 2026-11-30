@@ -96,6 +96,10 @@ static auto dispatch_hasher(HashType type, const CrackConfig &cfg)
             return dispatch_attack<SHA256Hasher>(cfg);
         case HashType::SHA512:
             return dispatch_attack<SHA512Hasher>(cfg);
+        case HashType::SHA3_256:
+            return dispatch_attack<SHA3_256Hasher>(cfg);
+        case HashType::SHA3_512:
+            return dispatch_attack<SHA3_512Hasher>(cfg);
     }
     return std::unexpected(CrackError::UnsupportedAlgorithm);
 }
@@ -155,7 +159,7 @@ int main(int argc, char *argv[]) {
     desc.add_options()("help,h", "Show help message")("hash", po::value<std::string>(),
                                                       "Target hash to crack")(
         "type", po::value<std::string>()->default_value("auto"),
-        "Hash type: md5, sha1, sha256, sha512, auto")("wordlist,w", po::value<std::string>(),
+        "Hash type: md5, sha1, sha256, sha512, sha3-256, sha3-512, auto")("wordlist,w", po::value<std::string>(),
                                                       "Path to wordlist file")(
         "bruteforce,b", "Use brute-force attack mode")(
         "charset", po::value<std::string>()->default_value("lower,digits"),
@@ -228,6 +232,10 @@ int main(int argc, char *argv[]) {
         hash_type = HashType::SHA256;
     } else if (cfg.hash_type == "sha512") {
         hash_type = HashType::SHA512;
+    } else if (cfg.hash_type == "sha3-256") {
+        hash_type = HashType::SHA3_256;
+    } else if (cfg.hash_type == "sha3-512") {
+        hash_type = HashType::SHA3_512;
     } else {
         std::println(stderr, "Error: Unknown hash type '{}'", cfg.hash_type);
         return 1;

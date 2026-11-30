@@ -42,6 +42,7 @@ struct AttackComplete {};
 enum class CrackError {
     FileNotFound,
     InvalidHash,
+    AmbiguousHash,
     UnsupportedAlgorithm,
     OpenSSLError,
     InvalidConfig,
@@ -54,6 +55,8 @@ constexpr std::string_view crack_error_message(CrackError e) {
             return "File not found";
         case CrackError::InvalidHash:
             return "Invalid hash format";
+        case CrackError::AmbiguousHash:
+            return "Ambiguous hash length (SHA2 or SHA3); specify --type";
         case CrackError::UnsupportedAlgorithm:
             return "Unsupported hash algorithm";
         case CrackError::OpenSSLError:

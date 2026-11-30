@@ -28,17 +28,17 @@ TEST(HashDetectorTest, DetectsSHA1) {
     EXPECT_EQ(*result, HashType::SHA1);
 }
 
-TEST(HashDetectorTest, DetectsSHA256) {
+TEST(HashDetectorTest, RejectsAmbiguous64CharacterDigest) {
     auto result =
         HashDetector::detect("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-    ASSERT_TRUE(result.has_value());
-    EXPECT_EQ(*result, HashType::SHA256);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), CrackError::AmbiguousHash);
 }
 
-TEST(HashDetectorTest, DetectsSHA512) {
+TEST(HashDetectorTest, RejectsAmbiguous128CharacterDigest) {
     auto result = HashDetector::detect(std::string(128, 'a'));
-    ASSERT_TRUE(result.has_value());
-    EXPECT_EQ(*result, HashType::SHA512);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), CrackError::AmbiguousHash);
 }
 
 TEST(HashDetectorTest, RejectsInvalidLength) {

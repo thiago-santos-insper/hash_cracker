@@ -39,9 +39,8 @@ std::expected<HashType, CrackError> HashDetector::detect(std::string_view hash) 
         case config::SHA1_HEX_LENGTH:
             return HashType::SHA1;
         case config::SHA256_HEX_LENGTH:
-            return HashType::SHA256;
         case config::SHA512_HEX_LENGTH:
-            return HashType::SHA512;
+            return std::unexpected(CrackError::AmbiguousHash);
         default:
             return std::unexpected(CrackError::InvalidHash);
     }

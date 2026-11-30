@@ -84,4 +84,18 @@ TEST(HasherTest, NeverReturnsEmpty) {
     EXPECT_FALSE(SHA1Hasher{}.hash("test").empty());
     EXPECT_FALSE(SHA256Hasher{}.hash("test").empty());
     EXPECT_FALSE(SHA512Hasher{}.hash("test").empty());
+    EXPECT_FALSE(SHA3_256Hasher{}.hash("test").empty());
+    EXPECT_FALSE(SHA3_512Hasher{}.hash("test").empty());
+}
+
+TEST(SHA3HasherTest, KnownEmptyStringVectors) {
+    EXPECT_EQ(SHA3_256Hasher{}.hash(""),
+              "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a");
+    EXPECT_EQ(SHA3_512Hasher{}.hash(""),
+              "a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a6"
+              "15b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26");
+    EXPECT_EQ(SHA3_256Hasher::name(), "SHA3-256");
+    EXPECT_EQ(SHA3_512Hasher::name(), "SHA3-512");
+    EXPECT_EQ(SHA3_256Hasher::digest_length(), 64);
+    EXPECT_EQ(SHA3_512Hasher::digest_length(), 128);
 }
