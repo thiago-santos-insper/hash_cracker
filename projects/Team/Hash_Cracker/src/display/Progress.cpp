@@ -37,10 +37,17 @@ Connects to:
 
 Progress::Progress(std::string_view algorithm, std::string_view attack_mode, unsigned thread_count,
                    std::size_t total_candidates, const std::atomic<bool> &found,
-                   const std::atomic<std::size_t> &tested)
-    : algorithm_(algorithm), attack_mode_(attack_mode), thread_count_(thread_count),
+                   const std::atomic<std::size_t> &tested, bool auto_detected)
+    : algorithm_(algorithm), auto_detected_(auto_detected), attack_mode_(attack_mode), thread_count_(thread_count),
       total_(total_candidates), found_(found), tested_(tested),
       start_time_(std::chrono::steady_clock::now()) {}
+
+std::string Progress::algorithm_note() const {
+    if (auto_detected_) {
+        return algorithm_ + " (auto: hypothesis from hash length; not confirmed)";
+    }
+    return algorithm_ + " (specified by user)";
+}
 
 bool Progress::is_tty() {
     return isatty(STDOUT_FILENO) != 0;
@@ -123,6 +130,10 @@ void Progress::print_banner() const {
     std::println("{}{} {:<{}}{}{}", config::color::CYAN, config::box::VERTICAL, line1,
                  inner_width - 1, config::box::VERTICAL, config::color::RESET);
     std::println("{}{} {:<{}}{}{}", config::color::CYAN, config::box::VERTICAL, line2,
+                 inner_width - 1, config::box::VERTICAL, config::color::RESET);
+    auto source_color = auto_detected_ ? config::color::YELLOW : config::color::CYAN;
+    auto line3 = std::format("  Algorithm: {}", algorithm_note());
+    std::println("{}{} {:<{}}{}{}", source_color, config::box::VERTICAL, line3,
                  inner_width - 1, config::box::VERTICAL, config::color::RESET);
     std::println("{}{}{}{}{}", config::color::CYAN, config::box::BOTTOM_LEFT, bot_border,
                  config::box::BOTTOM_RIGHT, config::color::RESET);

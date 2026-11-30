@@ -69,6 +69,12 @@ hashcracker --hash 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d154
 
 Teste com os [hashes de demonstração](#hashes-de-demonstração) abaixo.
 
+O banner identifica quando o algoritmo foi **especificado** com `--type` e
+quando é apenas uma **hipótese automática pelo comprimento** do hash. Para
+digests de 64 ou 128 caracteres, o programa pede `--type`, pois SHA2 e SHA3
+compartilham esses comprimentos. Em saídas redirecionadas, a indicação aparece
+em `stderr` antes da busca.
+
 ### Quebra em lote
 
 Crie um arquivo com um hash por linha e escolha um único algoritmo para a execução:

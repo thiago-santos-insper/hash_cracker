@@ -57,3 +57,14 @@ TEST(EngineTest, CracksWithSalt) {
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->plaintext, "password");
 }
+
+TEST(ProgressTest, DistinguishesExplicitChoiceFromAutomaticHypothesis) {
+    std::atomic<bool> found{false};
+    std::atomic<std::size_t> tested{0};
+    Progress explicit_type("SHA256", "Dictionary", 1, 10, found, tested, false);
+    Progress automatic_type("MD5", "Dictionary", 1, 10, found, tested, true);
+
+    EXPECT_NE(explicit_type.algorithm_note().find("specified by user"), std::string::npos);
+    EXPECT_NE(automatic_type.algorithm_note().find("hypothesis"), std::string::npos);
+    EXPECT_NE(automatic_type.algorithm_note().find("not confirmed"), std::string::npos);
+}

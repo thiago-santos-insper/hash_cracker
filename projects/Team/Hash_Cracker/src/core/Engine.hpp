@@ -41,6 +41,7 @@ Connects to:
 #include <chrono>
 #include <cstdio>
 #include <expected>
+#include <print>
 #include <string>
 #include <thread>
 
@@ -87,13 +88,15 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
     }();
 
     Progress progress(H::name(), attack_name, thread_count, total_estimate, pool.state().found,
-                      pool.state().tested_count);
+                      pool.state().tested_count, cfg.hash_type_auto);
 
     if (Progress::is_tty()) {
         progress.print_banner();
         std::puts("");
         std::puts("");
         std::puts("");
+    } else {
+        std::println(stderr, "Algorithm: {}", progress.algorithm_note());
     }
 
     auto start = std::chrono::steady_clock::now();

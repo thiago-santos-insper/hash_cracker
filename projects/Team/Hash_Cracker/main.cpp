@@ -212,6 +212,7 @@ int main(int argc, char *argv[]) {
         cfg.target_hash = vm["hash"].as<std::string>();
     }
     cfg.hash_type = vm["type"].as<std::string>();
+    cfg.hash_type_auto = cfg.hash_type == "auto";
     cfg.thread_count = vm["threads"].as<unsigned>();
     cfg.bruteforce = vm.count("bruteforce") > 0;
     cfg.use_rules = vm.count("rules") > 0;
@@ -244,6 +245,12 @@ int main(int argc, char *argv[]) {
     if (cfg.hash_type == "auto") {
         auto detected = HashDetector::detect(cfg.target_hash);
         if (!detected.has_value()) {
+            if (detected.error() == CrackError::AmbiguousHash) {
+                std::println(stderr, "Error: {} hexadecimal characters could be {}. Select --type explicitly.",
+                             cfg.target_hash.size(),
+                             cfg.target_hash.size() == 64 ? "SHA-256 or SHA3-256" : "SHA-512 or SHA3-512");
+                return 1;
+            }
             std::println(stderr, "Error: {}", crack_error_message(detected.error()));
             return 1;
         }

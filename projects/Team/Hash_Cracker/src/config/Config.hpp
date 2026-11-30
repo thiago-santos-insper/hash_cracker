@@ -106,6 +106,7 @@ constexpr std::string_view DIVIDER_CHAR = "\u2501";
 struct CrackConfig {
     std::string target_hash;
     std::string hash_type = "auto";
+    bool hash_type_auto = false;
     std::string wordlist_path;
     std::string charset;
     std::string salt;

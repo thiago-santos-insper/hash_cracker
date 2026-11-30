@@ -24,9 +24,10 @@ class Progress {
   public:
     Progress(std::string_view algorithm, std::string_view attack_mode, unsigned thread_count,
              std::size_t total_candidates, const std::atomic<bool> &found,
-             const std::atomic<std::size_t> &tested);
+             const std::atomic<std::size_t> &tested, bool auto_detected = false);
 
     void print_banner() const;
+    std::string algorithm_note() const;
     void update();
     void print_cracked(const CrackResult &result) const;
     void print_exhausted(std::string_view hash, std::string_view algorithm) const;
@@ -34,6 +35,7 @@ class Progress {
 
   private:
     std::string algorithm_;
+    bool auto_detected_;
     std::string attack_mode_;
     unsigned thread_count_;
     std::size_t total_;
