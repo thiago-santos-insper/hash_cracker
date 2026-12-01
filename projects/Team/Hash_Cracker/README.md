@@ -92,6 +92,28 @@ no modo em lote; `--hash` e `--output` não podem ser usados com `--hash-file`.
 O código de saída é 0 somente quando todos os alvos são encontrados e não há
 linhas inválidas. Os modos `--bruteforce` e `--rules` também podem ser usados.
 
+### Retomar força bruta
+
+Use `--checkpoint` para salvar o progresso a cada segundo. Interrompa com
+`Ctrl+C` depois que o arquivo aparecer; para continuar, repita os mesmos
+parâmetros e troque `--checkpoint` por `--resume`:
+
+```bash
+./build/debug/hashcracker --hash HASH --type sha256 --bruteforce \
+  --charset lower,digits --max-length 6 --threads 2 --checkpoint busca.chk
+
+./build/debug/hashcracker --hash HASH --type sha256 --bruteforce \
+  --charset lower,digits --max-length 6 --threads 2 --resume busca.chk
+```
+
+O arquivo registra alvo, algoritmo, charset, salt, comprimento máximo,
+quantidade de threads, tempo, candidatos concluídos e a próxima posição segura
+de cada thread. A retomada exige os mesmos parâmetros e rejeita arquivos
+corrompidos ou incompatíveis. O checkpoint é removido quando o hash é
+encontrado; se a busca esgotar os candidatos, ele permanece com as posições
+finais. Uma nova busca não substitui um checkpoint existente: use `--resume`
+ou outro caminho. O recurso é exclusivo da força bruta com um único alvo.
+
 ## 🎬 Demo
 
 Execute a ferramenta com os hashes de demonstração e explique:

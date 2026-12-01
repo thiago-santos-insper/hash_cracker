@@ -66,6 +66,7 @@ set(HASHCRACKER_TESTS
     tests/test_rules.cpp
     tests/test_engine.cpp
     tests/test_batch.cpp
+    tests/test_checkpoint.cpp
 )
 
 add_executable(hashcracker_tests ${HASHCRACKER_TESTS})

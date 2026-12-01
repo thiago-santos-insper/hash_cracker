@@ -112,6 +112,8 @@ struct CrackConfig {
     std::string salt;
     std::string salt_position = "prepend";
     std::string output_path;
+    std::string checkpoint_path;
+    bool resume_checkpoint = false;
     std::size_t max_length = config::DEFAULT_MAX_BRUTE_LENGTH;
     unsigned thread_count = config::DEFAULT_THREAD_COUNT;
     bool bruteforce = false;

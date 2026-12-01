@@ -26,6 +26,14 @@ class BruteForceAttack {
     std::expected<std::string, AttackComplete> next();
     std::size_t total() const;
     std::size_t progress() const;
+    std::size_t start_index() const { return start_index_; }
+    std::size_t end_index() const { return end_index_; }
+    std::size_t next_index() const { return current_index_; }
+    bool resume_at(std::size_t index) {
+        if (index < start_index_ || index > end_index_) return false;
+        current_index_ = index;
+        return true;
+    }
 
   private:
     std::string charset_;

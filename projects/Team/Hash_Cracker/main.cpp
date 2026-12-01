@@ -187,7 +187,9 @@ int main(int argc, char *argv[]) {
         "Salt position: prepend or append")(
         "threads,t", po::value<unsigned>()->default_value(config::DEFAULT_THREAD_COUNT),
         "Thread count (0 = auto)")("output,o", po::value<std::string>(),
-                                   "Write JSON result to file");
+                                   "Write JSON result to file")(
+        "checkpoint", po::value<std::string>(), "Save brute-force progress to this file")(
+        "resume", po::value<std::string>(), "Resume brute-force progress from this file");
 
     po::variables_map vm;
     try {
@@ -228,6 +230,19 @@ int main(int argc, char *argv[]) {
     cfg.salt_position = vm["salt-position"].as<std::string>();
     if (vm.count("output")) {
         cfg.output_path = vm["output"].as<std::string>();
+    }
+    if (vm.count("checkpoint") && vm.count("resume")) {
+        std::println(stderr, "Error: choose either --checkpoint or --resume");
+        return 1;
+    }
+    if (vm.count("checkpoint") || vm.count("resume")) {
+        cfg.resume_checkpoint = vm.count("resume") != 0;
+        cfg.checkpoint_path = cfg.resume_checkpoint ? vm["resume"].as<std::string>()
+                                                    : vm["checkpoint"].as<std::string>();
+        if (!cfg.bruteforce || vm.count("hash-file") || cfg.checkpoint_path.empty()) {
+            std::println(stderr, "Error: checkpoint and resume require --bruteforce, one --hash, and a file path");
+            return 1;
+        }
     }
     if (vm.count("hash-file") && (!cfg.output_path.empty() || cfg.hash_type == "auto")) {
         std::println(stderr, "Error: --hash-file requires explicit --type and does not support --output");

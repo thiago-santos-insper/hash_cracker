@@ -36,14 +36,19 @@ Connects to:
 #include "src/attack/RuleAttack.hpp"
 #include "src/config/Config.hpp"
 #include "src/core/Concepts.hpp"
+#include "src/core/Checkpoint.hpp"
 #include "src/display/Progress.hpp"
 #include "src/threading/ThreadPool.hpp"
 #include <chrono>
+#include <algorithm>
 #include <cstdio>
 #include <expected>
+#include <filesystem>
+#include <optional>
 #include <print>
 #include <string>
 #include <thread>
+#include <vector>
 
 class Engine {
   public:
@@ -53,10 +58,50 @@ class Engine {
 
 template <Hasher H, AttackStrategy A>
 auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackError> {
-    unsigned thread_count =
-        cfg.thread_count > 0 ? cfg.thread_count : std::thread::hardware_concurrency();
+    unsigned thread_count = cfg.thread_count > 0 ? cfg.thread_count
+                                                 : std::max(1u, std::thread::hardware_concurrency());
 
     ThreadPool pool(thread_count);
+
+    std::optional<checkpoint::Snapshot> resumed;
+    std::vector<std::atomic<std::size_t>> safe_next;
+    double previous_elapsed = 0;
+    if constexpr (std::same_as<A, BruteForceAttack>) {
+        if (!cfg.checkpoint_path.empty()) {
+            safe_next = std::vector<std::atomic<std::size_t>>(thread_count);
+            if (!cfg.resume_checkpoint && std::filesystem::exists(cfg.checkpoint_path)) {
+                std::println(stderr, "Error: checkpoint already exists; use --resume or another path");
+                return std::unexpected(CrackError::InvalidConfig);
+            }
+            if (cfg.resume_checkpoint) {
+                resumed = checkpoint::load(cfg.checkpoint_path);
+                if (!resumed || !checkpoint::matches(*resumed, cfg, thread_count)) {
+                    std::println(stderr, "Error: checkpoint is corrupt or incompatible with this search");
+                    return std::unexpected(CrackError::InvalidConfig);
+                }
+                previous_elapsed = resumed->elapsed_seconds;
+            }
+            std::size_t completed = 0;
+            for (unsigned tid = 0; tid < thread_count; ++tid) {
+                BruteForceAttack partition(cfg.charset, cfg.max_length, tid, thread_count);
+                auto index = resumed ? resumed->next_indices[tid] : partition.start_index();
+                if (!partition.resume_at(index)) {
+                    std::println(stderr, "Error: checkpoint contains an invalid thread position");
+                    return std::unexpected(CrackError::InvalidConfig);
+                }
+                completed += index - partition.start_index();
+                safe_next[tid].store(index);
+            }
+            if (resumed && completed != resumed->candidates_tested) {
+                std::println(stderr, "Error: checkpoint candidate count is inconsistent");
+                return std::unexpected(CrackError::InvalidConfig);
+            }
+            pool.state().tested_count.store(completed);
+            if (resumed) {
+                std::println(stderr, "Resuming: {} candidates already completed", completed);
+            }
+        }
+    }
 
     auto attack_name = [&]() -> std::string_view {
         if (cfg.bruteforce) {
@@ -101,6 +146,47 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
 
     auto start = std::chrono::steady_clock::now();
 
+    auto save_checkpoint = [&]() {
+        checkpoint::Snapshot snapshot;
+        snapshot.target_hash = cfg.target_hash;
+        snapshot.hash_type = cfg.hash_type;
+        snapshot.charset = cfg.charset;
+        snapshot.salt = cfg.salt;
+        snapshot.salt_position = cfg.salt_position;
+        snapshot.max_length = cfg.max_length;
+        snapshot.threads = thread_count;
+        snapshot.elapsed_seconds = previous_elapsed +
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        for (unsigned tid = 0; tid < thread_count; ++tid) {
+            auto index = safe_next[tid].load();
+            snapshot.next_indices.push_back(index);
+            BruteForceAttack partition(cfg.charset, cfg.max_length, tid, thread_count);
+            snapshot.candidates_tested += index - partition.start_index();
+        }
+        return checkpoint::save(cfg.checkpoint_path, snapshot);
+    };
+
+    std::jthread checkpoint_thread;
+    std::atomic<bool> checkpoint_failed{false};
+    if constexpr (std::same_as<A, BruteForceAttack>) {
+        if (!cfg.checkpoint_path.empty()) {
+            if (!save_checkpoint()) {
+                std::println(stderr, "Error: cannot write checkpoint '{}'", cfg.checkpoint_path);
+                return std::unexpected(CrackError::InvalidConfig);
+            }
+            std::println(stderr, "Checkpoint: '{}' (every 1 second)", cfg.checkpoint_path);
+            checkpoint_thread = std::jthread([&](std::stop_token stop) {
+                while (!stop.stop_requested()) {
+                    std::this_thread::sleep_for(std::chrono::seconds(1));
+                    if (!stop.stop_requested() && !save_checkpoint()) {
+                        checkpoint_failed.store(true);
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
     std::jthread display_thread;
     if (Progress::is_tty()) {
         display_thread = std::jthread([&](std::stop_token st) {
@@ -129,6 +215,9 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
         if (!attack.has_value()) {
             return;
         }
+        if constexpr (std::same_as<A, BruteForceAttack>) {
+            if (resumed && !attack->resume_at(resumed->next_indices[tid])) return;
+        }
 
         std::size_t local_count = 0;
         while (!state.found.load(std::memory_order_relaxed)) {
@@ -153,6 +242,10 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
             }
 
             ++local_count;
+            if constexpr (std::same_as<A, BruteForceAttack>) {
+                // Publish only after hashing and comparing this candidate.
+                if (!safe_next.empty()) safe_next[tid].store(attack->next_index());
+            }
             if ((local_count & 0x3FF) == 0) {
                 state.tested_count.fetch_add(local_count, std::memory_order_relaxed);
                 local_count = 0;
@@ -160,6 +253,12 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
         }
         state.tested_count.fetch_add(local_count, std::memory_order_relaxed);
     });
+
+    if (checkpoint_thread.joinable()) {
+        checkpoint_thread.request_stop();
+        checkpoint_thread.join();
+        if (!pool.state().found.load() && !save_checkpoint()) checkpoint_failed.store(true);
+    }
 
     if (display_thread.joinable()) {
         display_thread.request_stop();
@@ -169,9 +268,19 @@ auto Engine::crack(const CrackConfig &cfg) -> std::expected<CrackResult, CrackEr
     auto end = std::chrono::steady_clock::now();
     double elapsed = std::chrono::duration<double>(end - start).count();
     auto tested = pool.state().tested_count.load(std::memory_order_relaxed);
+    elapsed += previous_elapsed;
+
+    if (checkpoint_failed.load()) {
+        std::println(stderr, "Error: could not save checkpoint '{}'", cfg.checkpoint_path);
+        return std::unexpected(CrackError::InvalidConfig);
+    }
 
     auto &state = pool.state();
     if (state.found.load(std::memory_order_relaxed) && state.result.has_value()) {
+        if (!cfg.checkpoint_path.empty()) {
+            std::error_code error;
+            std::filesystem::remove(cfg.checkpoint_path, error);
+        }
         double speed = (elapsed > 0.0) ? static_cast<double>(tested) / elapsed : 0.0;
         CrackResult result{.plaintext = *state.result,
                            .hash = cfg.target_hash,
