@@ -35,6 +35,7 @@ Connects to:
 #include "src/config/Config.hpp"
 #include "src/core/Concepts.hpp"
 #include "src/core/BatchEngine.hpp"
+#include "src/core/Benchmark.hpp"
 #include "src/core/Engine.hpp"
 #include "src/hash/HashDetector.hpp"
 #include "src/hash/MD5Hasher.hpp"
@@ -189,7 +190,10 @@ int main(int argc, char *argv[]) {
         "Thread count (0 = auto)")("output,o", po::value<std::string>(),
                                    "Write JSON result to file")(
         "checkpoint", po::value<std::string>(), "Save brute-force progress to this file")(
-        "resume", po::value<std::string>(), "Resume brute-force progress from this file");
+        "resume", po::value<std::string>(), "Resume brute-force progress from this file")(
+        "benchmark", "Run fixed benchmark workloads")(
+        "benchmark-output", po::value<std::string>()->default_value("benchmark-results.csv"),
+        "Benchmark CSV output path");
 
     po::variables_map vm;
     try {
@@ -200,9 +204,25 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    if (vm.count("help") || (!vm.count("hash") && !vm.count("hash-file"))) {
+    if (vm.count("help") || (!vm.count("hash") && !vm.count("hash-file") && !vm.count("benchmark"))) {
         std::cout << desc << std::endl;
         return vm.count("help") ? 0 : 1;
+    }
+    if (vm.count("benchmark")) {
+        if (vm.count("hash") || vm.count("hash-file") || vm.count("checkpoint") ||
+            vm.count("resume") || vm.count("wordlist") || vm.count("bruteforce") ||
+            vm.count("rules") || vm.count("chain-rules") || vm.count("salt") ||
+            vm.count("output") || !vm["type"].defaulted() || !vm["threads"].defaulted() ||
+            !vm["charset"].defaulted() || !vm["max-length"].defaulted() ||
+            !vm["salt-position"].defaulted()) {
+            std::println(stderr, "Error: --benchmark runs its own fixed workload");
+            return 1;
+        }
+        return benchmark::run(vm["benchmark-output"].as<std::string>());
+    }
+    if (!vm["benchmark-output"].defaulted()) {
+        std::println(stderr, "Error: --benchmark-output requires --benchmark");
+        return 1;
     }
 
     CrackConfig cfg;

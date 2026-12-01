@@ -114,6 +114,32 @@ encontrado; se a busca esgotar os candidatos, ele permanece com as posições
 finais. Uma nova busca não substitui um checkpoint existente: use `--resume`
 ou outro caminho. O recurso é exclusivo da força bruta com um único alvo.
 
+### Benchmark reproduzível
+
+Na raiz do projeto, execute:
+
+```bash
+./build/debug/hashcracker --benchmark --benchmark-output resultados.csv
+```
+
+O modo usa a wordlist incluída de 10.000 palavras (10 passagens) e força bruta
+com letras minúsculas e dígitos até comprimento 3 (5 passagens). Ele mede MD5
+e SHA-256 nos dois ataques, com 1 e 2 threads. Cada configuração tem um
+aquecimento e cinco medições completas: nenhum hash alvo encerra a busca cedo.
+O terminal mostra tempo mediano, intervalo mínimo–máximo e taxa mediana em
+hashes por segundo. O CSV guarda cada medição (`sample`) e cada resumo
+(`summary`), incluindo operações realizadas, modelo da CPU e CPUs lógicas.
+
+Ao final, uma carga fixa maior de SHA-256 por força bruta (até comprimento 4,
+2 threads) compara a mesma busca sem e com checkpoint. O custo informado é a
+diferença entre as medianas. O CSV registra quantas gravações ocorreram e
+quantos candidatos já estavam em um checkpoint periódico; se a busca terminar
+antes do primeiro intervalo de um segundo, esse último valor será zero. Para
+uma demonstração de trabalho realmente recuperado após interrupção, use
+`--checkpoint` e `--resume` na mesma busca, como descrito acima. Os resultados
+dependem da CPU, da carga da máquina e do ambiente de execução; compare as
+configurações medidas na mesma máquina.
+
 ## 🎬 Demo
 
 Execute a ferramenta com os hashes de demonstração e explique:
