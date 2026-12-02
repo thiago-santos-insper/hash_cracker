@@ -72,8 +72,24 @@ Measurement measure(unsigned threads, unsigned passes, std::size_t max_length = 
         }
     };
     auto probe = make_attack(0);
-    if (!probe) return result;
-    std::size_t expected = probe->total() * passes;
+    if (!probe) {
+        std::println(stderr, "Benchmark error: could not open the workload");
+        return result;
+    }
+    std::size_t expected = probe->total();
+    if constexpr (std::is_same_v<A, DictionaryAttack>) {
+        // DictionaryAttack::total() describes one thread's partition.
+        // Add all partitions before comparing with the combined worker count.
+        for (unsigned tid = 1; tid < threads; ++tid) {
+            auto partition = make_attack(tid);
+            if (!partition) {
+                std::println(stderr, "Benchmark error: could not open dictionary partition {}", tid);
+                return result;
+            }
+            expected += partition->total();
+        }
+    }
+    expected *= passes;
 
     std::vector<std::atomic<std::size_t>> safe_next(threads);
     if (!checkpoint_path.empty()) {
@@ -158,6 +174,10 @@ Measurement measure(unsigned threads, unsigned passes, std::size_t max_length = 
     result.candidates = operations.load();
     result.hash_operations = operations.load();
     result.valid = !failed.load() && result.hash_operations == expected && result.seconds > 0;
+    if (!result.valid) {
+        std::println(stderr, "Benchmark error: expected {} hashes, completed {} (worker failure: {})",
+                     expected, result.hash_operations, failed.load());
+    }
     (void)sink.load();
     return result;
 }
@@ -238,7 +258,7 @@ inline int run(const std::string &output_path) {
             !record("SHA256", "bruteforce", threads, [&] {
                 return measure<SHA256Hasher, BruteForceAttack>(threads, 5);
             })) {
-            std::println(stderr, "Error: benchmark workload failed; check the bundled wordlist");
+            std::println(stderr, "Error: benchmark workload failed");
             return 1;
         }
     }
